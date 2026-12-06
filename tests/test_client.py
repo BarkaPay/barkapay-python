@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from barkapay import BarkaPay, Payment, PaymentStatus
+from tests import samples
 from tests.support import FakeTransport, json_response
 
 
@@ -92,6 +93,45 @@ def test_create_payment_sends_return_and_cancel_urls_when_given() -> None:
     assert body["cancel_url"] == "https://shop.example/cart"
 
 
+def test_create_payment_sends_mode_qr_and_reads_the_qr_code() -> None:
+    http = FakeTransport(
+        [
+            json_response(
+                202,
+                {
+                    "status": "success",
+                    "message": "Payment initiated — awaiting payer authorization.",
+                    "data": {"payment": samples.qr_payment()},
+                },
+            )
+        ]
+    )
+    client = BarkaPay(api_key="k:s", country="bf", max_retries=0, transport=http)
+
+    payment = client.payments.create(
+        {
+            "operator": "ORANGE",
+            "phone_number": "771234567",
+            "amount": 5000,
+            "mode": "qr",
+            "order": {"id": "ORDER-2026-004"},
+        },
+        country="sn",
+    )
+
+    request = http.last_request
+    assert request is not None and request.body is not None
+    assert request.url == "https://hub.barkapay.com/sn/v1/payments"
+    body = json.loads(request.body)
+    assert body["mode"] == "qr"
+    assert "otp" not in body
+    assert payment.status is PaymentStatus.PROCESSING_OPERATOR
+    assert payment.mode == "qr"
+    assert payment.qr_code == "iVBORw0KGgoAAAANSUhEUg"
+    assert payment.deep_links is not None and "maxit" in payment.deep_links
+    assert payment.expires_at == "2026-12-06T10:15:00.000000Z"
+
+
 def test_create_payment_omits_return_and_cancel_urls_when_not_given() -> None:
     http = _ok_payment("SUCCESSFUL")
     client = BarkaPay(api_key="k:s", country="bf", max_retries=0, transport=http)
@@ -111,6 +151,7 @@ def test_create_payment_omits_return_and_cancel_urls_when_not_given() -> None:
     body = json.loads(request.body)
     assert "return_url" not in body
     assert "cancel_url" not in body
+    assert "mode" not in body
 
 
 def test_country_can_be_overridden_per_call() -> None:

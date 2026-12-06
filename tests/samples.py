@@ -37,6 +37,32 @@ def payment(**overrides: Any) -> dict[str, Any]:
     return base
 
 
+def qr_payment(**overrides: Any) -> dict[str, Any]:
+    """The 202 snapshot of an ORANGE payment created with ``mode: qr`` (Sénégal)."""
+    base: dict[str, Any] = {
+        "public_id": PAYMENT_ID,
+        "amount": 5000,
+        "fees": "50.00",
+        "currency": "XOF",
+        "phone_number": "771234567",
+        "country": "SN",
+        "operator": "ORANGE",
+        "order_id": "ORDER-2026-004",
+        "status": "PROCESSING_OPERATOR",
+        "mode": "qr",
+        "provider_reference": "dN41PfeaHDqWz5ZgIppY",
+        "redirect_url": "https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY",
+        "qr_code": "iVBORw0KGgoAAAANSUhEUg",
+        "deep_links": {
+            "maxit": "https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY",
+            "orange_money": "https://om.example/pay/dN41PfeaHDqWz5ZgIppY",
+        },
+        "expires_at": "2026-12-06T10:15:00.000000Z",
+    }
+    base.update(overrides)
+    return base
+
+
 def failed_payment(**overrides: Any) -> dict[str, Any]:
     """The FAILED snapshot carried under ``data.payment`` by a 424."""
     base: dict[str, Any] = {

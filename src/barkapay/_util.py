@@ -104,6 +104,16 @@ def as_dict(data: Mapping[str, Any], key: str) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def as_str_dict(data: Mapping[str, Any], key: str) -> dict[str, str] | None:
+    """A JSON object of strings (``deep_links``): entries whose value is not a
+    string are dropped, unknown keys are kept. ``None`` when absent or not an
+    object."""
+    value = data.get(key)
+    if not isinstance(value, dict):
+        return None
+    return {k: v for k, v in value.items() if isinstance(k, str) and isinstance(v, str)}
+
+
 def as_list_of_dict(data: Mapping[str, Any], key: str) -> list[dict[str, Any]] | None:
     value = data.get(key)
     if not isinstance(value, list):

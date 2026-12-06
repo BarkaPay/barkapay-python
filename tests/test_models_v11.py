@@ -355,3 +355,66 @@ def test_walking_every_page_of_a_list() -> None:
         "per_page=2&page=2",
         "per_page=2&page=3",
     ]
+
+
+# --- Orange Money Sénégal by QR code (2.1) ---------------------------------------
+
+
+def test_qr_payment_exposes_mode_qr_code_deep_links_and_expiry() -> None:
+    payment = Payment.from_dict(samples.qr_payment())
+    assert payment.status is PaymentStatus.PROCESSING_OPERATOR
+    assert payment.mode == "qr"
+    assert payment.qr_code == "iVBORw0KGgoAAAANSUhEUg"
+    assert payment.deep_links == {
+        "maxit": "https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY",
+        "orange_money": "https://om.example/pay/dN41PfeaHDqWz5ZgIppY",
+    }
+    assert payment.expires_at == "2026-12-06T10:15:00.000000Z"
+    assert payment.redirect_url == "https://sugu.orange-sonatel.com/mp/dN41PfeaHDqWz5ZgIppY"
+    assert payment.provider_reference == "dN41PfeaHDqWz5ZgIppY"
+    # The base64 image is not dumped into logs by repr().
+    assert "iVBORw0KGgo" not in repr(payment)
+
+
+def test_payment_without_qr_fields_hydrates_as_before() -> None:
+    # An API that predates the QR mode.
+    old = Payment.from_dict(samples.payment())
+    assert old.mode is None
+    assert old.qr_code is None
+    assert old.deep_links is None
+    assert old.expires_at is None
+
+    # An OTP payment: mode "otp", QR fields null.
+    otp = Payment.from_dict(
+        samples.payment(mode="otp", qr_code=None, deep_links=None, expires_at=None)
+    )
+    assert otp.mode == "otp"
+    assert otp.qr_code is None
+    assert otp.deep_links is None
+    assert otp.expires_at is None
+
+
+def test_malformed_deep_links_never_break_hydration() -> None:
+    # Non-string values dropped, unknown keys kept.
+    payment = Payment.from_dict(
+        samples.qr_payment(
+            deep_links={
+                "maxit": "https://a.example",
+                "orange_money": None,
+                "wallet": {"nested": "x"},
+                "other": 42,
+                "new_app": "https://b.example",
+            }
+        )
+    )
+    assert payment.deep_links == {"maxit": "https://a.example", "new_app": "https://b.example"}
+
+    # Not an object: None.
+    for value in ("https://a.example", ["https://a.example"], 7):
+        assert Payment.from_dict(samples.qr_payment(deep_links=value)).deep_links is None
+
+    # Other QR fields of an unexpected type: None, never an exception.
+    odd = Payment.from_dict(samples.qr_payment(mode=1, qr_code=["x"], expires_at=1765016100))
+    assert odd.mode is None
+    assert odd.qr_code is None
+    assert odd.expires_at is None

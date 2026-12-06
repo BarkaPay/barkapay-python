@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-06
+
+Backward compatible with 2.0.0: nothing was renamed or removed, and an
+integration that does not use the new parameter sends exactly the same requests
+as before.
+
+### Added
+
+- **Orange Money Sénégal by QR code.** `payments.create()` documents and
+  forwards the optional `mode` parameter of ORANGE in Sénégal: `"otp"` (the
+  default, unchanged) or `"qr"`. With `"qr"` the payer does not type a code:
+  the payment comes back `PROCESSING_OPERATOR` with a QR code to scan with Max
+  It or Orange Money, and links that open those apps on a phone; the verdict
+  arrives by webhook (`SUCCESSFUL`, `FAILED` or `EXPIRED`). Do not send `otp`
+  with `"qr"` (422). See "Orange Money Sénégal by QR code" in the README.
+- `Payment` gains four optional fields (default `None`, added after the
+  existing ones), read from the API's `mode`, `qr_code`, `deep_links` and
+  `expires_at`: `mode` (`"otp"` / `"qr"`), `qr_code` (PNG in base64, to display
+  as `data:image/png;base64,…`; left out of `repr()`), `deep_links` (a
+  `dict[str, str]` keyed as the API sends them — `maxit`, `orange_money` —
+  unknown keys kept, non-string values dropped) and `expires_at` (when the QR
+  code stops being payable). They are `None` for every other payment, and on
+  responses of an API that does not send them.
+- `operators.info()` documents the `modes` and `default_mode` keys returned for
+  ORANGE in Sénégal.
+
 ## [2.0.0] - 2026-11-16
 
 The SDK takes its final name. 2.0 is a rename of 1.1.0 plus one security fix:
@@ -192,7 +218,8 @@ signature. Several behaviours are deliberately stricter or safer — read
 - Zero-dependency `urllib` transport with automatic retries on 429/503/network,
   and an injectable `Transport` for tests.
 
-[Unreleased]: https://github.com/BarkaPay/barkapay-python/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/BarkaPay/barkapay-python/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/BarkaPay/barkapay-python/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/BarkaPay/barkapay-python/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/BarkaPay/barkapay-python/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/BarkaPay/barkapay-python/releases/tag/v1.0.0
