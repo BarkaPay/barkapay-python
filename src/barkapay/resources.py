@@ -39,9 +39,20 @@ class Payments:
         (a 6-digit string) for operators that take the payer's code up-front
         (ORANGE in Burkina Faso and Sénégal).
 
+        Optional ``mode`` (ORANGE in Sénégal only, see ``modes`` in
+        :meth:`Operators.info`): ``"otp"`` (the default when absent) or
+        ``"qr"``. With ``"qr"`` the payer does not type a code: show them
+        ``payment.qr_code`` to scan with Max It or Orange Money, or put
+        ``payment.deep_links`` / ``payment.redirect_url`` behind a button on a
+        phone; do **not** send ``otp`` (422). The QR code can be paid until
+        ``payment.expires_at``; the payment comes back ``PROCESSING_OPERATOR``
+        and the verdict arrives by webhook (``SUCCESSFUL``, ``FAILED`` or
+        ``EXPIRED``). Any other operator, or another value, answers 422 on
+        ``mode``.
+
         Optional ``return_url`` and ``cancel_url``: where an operator that
-        redirects the payer (WAVE in Sénégal today; the others accept and
-        ignore them) sends them back — ``cancel_url`` after a failure or a
+        redirects the payer (in Sénégal: WAVE, and ORANGE in ``qr`` mode; the
+        others accept and ignore them) sends them back — ``cancel_url`` after a failure or a
         cancellation, ``return_url`` otherwise (and as the fallback). Absolute
         ``https`` URLs of at most 2000 characters, without credentials or
         ``#fragment``: the API answers 422
@@ -339,6 +350,11 @@ class Operators:
         This is the authoritative list of operators for the country:
         ``{"operators": {country: {operator: {"otp_required", "min_amount",
         "max_amount", "pay_delay", "payment_instructions"}}}, "supported_countries": […]}``
+
+        An operator that offers several ways to pay also lists them:
+        ``"modes": ["otp", "qr"]`` and ``"default_mode": "otp"`` (ORANGE in
+        Sénégal) — pass one as ``mode`` to :meth:`Payments.create`. Operators
+        without modes have neither key.
         """
         return self._api.request("GET", "operators/info", country=country).require_data()
 

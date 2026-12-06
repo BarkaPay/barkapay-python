@@ -27,9 +27,9 @@ def test_user_agent_carries_sdk_and_python_versions() -> None:
     assert user_agent.startswith(f"barkapay-python/{__version__} python/3.")
 
 
-def test_version_is_2_0_0() -> None:
-    assert __version__ == "2.0.0"
-    assert BarkaPay.VERSION == "2.0.0"
+def test_version_is_2_1_0() -> None:
+    assert __version__ == "2.1.0"
+    assert BarkaPay.VERSION == "2.1.0"
 
 
 def test_default_base_url_is_the_public_hub() -> None:

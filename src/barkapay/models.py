@@ -24,6 +24,7 @@ from ._util import (
     as_list_of_dict,
     as_money_str,
     as_str,
+    as_str_dict,
     to_decimal,
 )
 from .enums import PaymentLinkStatus, PaymentStatus, TransferStatus
@@ -65,10 +66,22 @@ class Payment:
     provider_reason: str | None = None
     #: ``PL-…`` id of the payment link this payment was made through, if any.
     link_public_id: str | None = None
-    #: URL the payer must open to authorise the payment (Wave, Sénégal).
+    #: URL the payer must open to authorise the payment (Wave, Sénégal; the
+    #: Max It link of an ORANGE ``sn`` payment in ``qr`` mode).
     redirect_url: str | None = None
     #: The status string exactly as returned by the API.
     raw_status: str | None = None
+    #: ``"otp"`` or ``"qr"`` for ORANGE in Sénégal; ``None`` for the other operators.
+    mode: str | None = None
+    #: QR code to show the payer (``qr`` mode): a PNG image in base64, without
+    #: the ``data:`` prefix — display it as ``data:image/png;base64,<qr_code>``.
+    qr_code: str | None = field(default=None, repr=False)
+    #: Links that open the payer's app on this payment (``qr`` mode), keyed as
+    #: the API sends them: ``maxit``, ``orange_money`` (either may be missing,
+    #: other keys may appear). Non-string values are dropped.
+    deep_links: dict[str, str] | None = None
+    #: When the QR code stops being payable (``qr`` mode), ISO 8601 UTC.
+    expires_at: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Payment:
@@ -95,6 +108,10 @@ class Payment:
             link_public_id=as_str(data, "link_public_id"),
             redirect_url=as_str(data, "redirect_url"),
             raw_status=raw_status,
+            mode=as_str(data, "mode"),
+            qr_code=as_str(data, "qr_code"),
+            deep_links=as_str_dict(data, "deep_links"),
+            expires_at=as_str(data, "expires_at"),
         )
 
     @property

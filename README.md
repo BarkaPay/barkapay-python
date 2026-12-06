@@ -80,12 +80,13 @@ What `create` returns depends on the operator — **always branch on `status`**:
 |---|---|---|
 | `SUCCESSFUL` | Settled synchronously | Deliver the order |
 | `AWAITING_OTP` | The payer received a code (two-step operators) | `confirm_otp(public_id, code)` |
-| `PROCESSING_OPERATOR` | The payer must approve on their phone | Wait for the webhook; open `redirect_url` when set |
+| `PROCESSING_OPERATOR` | The payer must approve on their phone (or scan `qr_code`) | Wait for the webhook; open `redirect_url` when set |
 
 `client.operators.info()` lists the operators of a country with their amount
 bounds and whether they work with an OTP (`otp_required`): sent up-front in
 `otp` for ORANGE (Burkina Faso, Sénégal), confirmed in a second step with
-`confirm_otp` for MOOV (Burkina Faso).
+`confirm_otp` for MOOV (Burkina Faso). For ORANGE in Sénégal it also lists the
+payment `modes` (see [below](#orange-money-sénégal-by-qr-code)).
 
 The object returned by `create` is a short snapshot (no `channel`,
 `created_at` or `order_data` yet); `get()` returns the full payment.
@@ -122,7 +123,8 @@ Useful fields: `status` (a `PaymentStatus`, or `None` for a status newer than
 this SDK — the original string is always in `raw_status`), `reason_code`
 (stable failure code, see `ReasonCode`), `provider_reason` (the operator's own
 sentence, for support), `provider_transaction_id`, `provider_reference`,
-`channel` (`api` or `hosted`), `link_public_id`, `redirect_url`, and `raw`
+`channel` (`api` or `hosted`), `link_public_id`, `redirect_url`, the QR-mode
+fields `mode`, `qr_code`, `deep_links` and `expires_at`, and `raw`
 (the full payload, so a field added by the API tomorrow is never lost).
 
 `SUCCESSFUL`, `FAILED`, `EXPIRED` and `CANCELED` are final
@@ -133,9 +135,9 @@ money moved from a reason code or a message.
 
 ### Sending the payer back to your site
 
-With an operator that redirects the payer (WAVE in Sénégal today), pass
-`return_url` and, optionally, `cancel_url` to choose where the payer lands
-afterwards. Other operators accept and ignore them.
+With an operator that redirects the payer (in Sénégal: WAVE, and ORANGE in
+`qr` mode), pass `return_url` and, optionally, `cancel_url` to choose where the
+payer lands afterwards. Other operators accept and ignore them.
 
 ```python
 payment = client.payments.create(
@@ -164,6 +166,53 @@ print(payment.redirect_url)  # send the payer there
 > **The payer coming back is not a proof of payment.** Anyone can open that
 > URL. Fulfil the order on the webhook, or after
 > `client.payments.get(payment_id)` says `SUCCESSFUL`.
+
+### Orange Money Sénégal by QR code
+
+With ORANGE in Sénégal, pass `"mode": "qr"` when the payer should not have to
+generate and type a one-time code: the API returns a QR code to scan with Max It
+or Orange Money, and links that open those apps on a phone. Without `mode` (or
+with `"otp"`), nothing changes: the payer's code goes in `otp` and the payment
+settles in the response.
+
+```python
+import html
+
+payment = client.payments.create(
+    {
+        "operator": "ORANGE",
+        "phone_number": "771234567",  # still required; any Orange Money account can pay
+        "amount": 5000,
+        "mode": "qr",  # and no "otp" in this mode (422)
+        "order": {"id": "ORDER-2026-004", "unique": True},
+        "return_url": "https://shop.example/thanks?cart=42",  # where Orange sends the payer back
+    },
+    country="sn",
+)
+assert payment.status is barkapay.PaymentStatus.PROCESSING_OPERATOR  # nothing is paid yet
+
+# On a computer, show the QR code (a PNG in base64, without the data: prefix).
+qr_image = (
+    f'<img src="data:image/png;base64,{html.escape(payment.qr_code or "")}"'
+    ' alt="Scan with Max It or Orange Money">'
+)
+
+# On a phone, put a link behind a button instead.
+app_link = (payment.deep_links or {}).get("maxit") or payment.redirect_url
+pay_button = f'<a href="{html.escape(app_link)}">Pay with Orange Money</a>' if app_link else ""
+
+print(qr_image, pay_button, payment.expires_at)  # payable until expires_at (ISO 8601, UTC)
+```
+
+- The verdict arrives by [webhook](#webhooks): `payment` + `SUCCESSFUL` (fulfil
+  the order), `EXPIRED` (nobody paid before `expires_at`) or `FAILED` (Orange
+  refused every attempt). You can also poll `client.payments.get(public_id)`.
+- `deep_links` keeps the keys the API sends (`maxit`, `orange_money` today; one
+  may be missing). `redirect_url` holds the Max It link too.
+- `mode`, `qr_code`, `deep_links` and `expires_at` are `None` for every other
+  payment.
+- `client.operators.info("sn")` lists `modes` (`["otp", "qr"]`) and
+  `default_mode` (`"otp"`) for ORANGE; any other operator answers 422 on `mode`.
 
 ## Payment links
 

@@ -116,6 +116,10 @@ class ApiDouble:
             ("GET", r"/transfers", _envelope({"transfers": [samples.transfer()]}, one_page)),
             ("GET", r"/transfers/[^/]+", _envelope({"transfers": [samples.transfer()]})),
         ]
+        sent = json.loads(request.body) if method == "POST" and request.body else {}
+        if path == "/payments" and isinstance(sent, dict) and sent.get("mode") == "qr":
+            # ORANGE sn in QR mode: nothing is paid yet, the API answers 202.
+            return _envelope({"payment": samples.qr_payment()}, status=202)
         for route_method, pattern, response in routes:
             if method == route_method and re.fullmatch(pattern, path):
                 return response
